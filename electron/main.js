@@ -5,6 +5,7 @@ const net = require('net');
 const fs = require('fs');
 
 let mainWindow;
+let splashWindow = null;
 let backendMainProcess = null;
 let backendCanteiroProcess = null;
 
@@ -107,33 +108,77 @@ async function startBackends() {
   }
 }
 
+function createSplashWindow() {
+  const splashPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'frontend', 'meu_canteiro_front_end', 'splash.html')
+    : path.join(__dirname, '..', 'frontend', 'meu_canteiro_front_end', 'splash.html');
+
+  const iconPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'frontend', 'meu_canteiro_front_end', 'resources', 'images', 'tree-icon.ico')
+    : path.join(__dirname, '..', 'frontend', 'meu_canteiro_front_end', 'resources', 'images', 'tree-icon.ico');
+
+  splashWindow = new BrowserWindow({
+    width: 540,
+    height: 440,
+    frame: false,
+    alwaysOnTop: true,
+    resizable: false,
+    center: true,
+    show: true,
+    backgroundColor: '#EFFEDB',
+    icon: iconPath,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  });
+
+  splashWindow.loadFile(splashPath);
+  splashWindow.on('closed', () => {
+    splashWindow = null;
+  });
+}
+
 async function createWindow() {
   try {
-    // 1. Kick off backend startup immediately in parallel with window creation
-    console.log('DEBUG: Iniciando backends e criando BrowserWindow em paralelo');
+    // 1. Show the splash screen immediately with the app image
+    console.log('DEBUG: Exibindo splash screen e iniciando backends em paralelo');
+    createSplashWindow();
     const backendsReadyPromise = startBackends();
 
-    // 2. Create and show the BrowserWindow right away so the user gets instant visual feedback
+    const iconPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'frontend', 'meu_canteiro_front_end', 'resources', 'images', 'tree-icon.ico')
+      : path.join(__dirname, '..', 'frontend', 'meu_canteiro_front_end', 'resources', 'images', 'tree-icon.ico');
+
+    // 2. Create the main BrowserWindow hidden while backends boot
     mainWindow = new BrowserWindow({
       width: 1200,
       height: 800,
-      show: true,
+      show: false,
       backgroundColor: '#EFFEDB',
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
         preload: path.join(__dirname, 'preload.js')
       },
-      icon: path.join(__dirname, '..', 'frontend', 'meu_canteiro_front_end', 'resources', 'images', 'tree-icon.ico')
+      icon: iconPath
     });
 
     const frontendPath = app.isPackaged
       ? path.join(process.resourcesPath, 'frontend', 'meu_canteiro_front_end', 'index.html')
       : path.join(__dirname, '..', 'frontend', 'meu_canteiro_front_end', 'index.html');
 
-    if (isDev) {
-      mainWindow.webContents.openDevTools();
-    }
+    // Transition from Splash Screen to Main Window once the frontend finishes rendering
+    mainWindow.once('ready-to-show', () => {
+      if (splashWindow && !splashWindow.isDestroyed()) {
+        splashWindow.close();
+      }
+      mainWindow.show();
+      mainWindow.focus();
+      if (isDev) {
+        mainWindow.webContents.openDevTools();
+      }
+    });
 
     mainWindow.on('closed', () => {
       // DEBUG: Janela principal fechada
@@ -143,12 +188,15 @@ async function createWindow() {
 
     // 3. Wait for backends to bind ports 5000 & 5001, then load frontend UI
     await backendsReadyPromise;
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       console.log('DEBUG: Carregando frontend:', frontendPath);
       mainWindow.loadFile(frontendPath);
     }
   } catch (error) {
     console.error('Erro fatal ao iniciar aplicação:', error);
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.close();
+    }
     app.quit();
   }
 }

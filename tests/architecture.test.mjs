@@ -89,6 +89,14 @@ test('1. Electron Startup & Packaging Configuration Checks', () => {
 
   // Verify Plotly script uses defer so HTML parsing is not blocked
   assert.match(indexHtml, /<script\s+defer\s+src="https:\/\/cdn\.plot\.ly\/plotly/);
+
+  // Verify splash screen file exists with the app image and is wired in electron/main.js
+  const splashPath = path.join(rootDir, 'frontend', 'meu_canteiro_front_end', 'splash.html');
+  assert.equal(fs.existsSync(splashPath), true, 'splash.html should exist');
+  const splashHtml = fs.readFileSync(splashPath, 'utf8');
+  assert.match(splashHtml, /saf_bg\.png/);
+  assert.match(mainJs, /createSplashWindow\(\)/);
+  assert.match(mainJs, /splashWindow\.close\(\)/);
 });
 
 test('2. Backend 1 (Plant Catalog): Bulk Seeding & GET /plantas', async () => {

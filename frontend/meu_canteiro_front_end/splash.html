@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iniciando Canteiro Agroflorestal...</title>
+    <style>
+      :root {
+        --lion: #c08c5aff;
+        --lawn-green: #96ea56ff;
+        --nyanza: #effedbff;
+        --hunter-green: #3e6331ff;
+        --bistre: #382216ff;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+        background-color: var(--nyanza);
+        color: var(--bistre);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        border: 3px solid var(--hunter-green);
+        border-radius: 14px;
+      }
+
+      .splash-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 2rem;
+        max-width: 90%;
+      }
+
+      .splash-image {
+        max-width: 380px;
+        width: 85%;
+        height: auto;
+        border-radius: 12px;
+        margin-bottom: 1.2rem;
+        filter: drop-shadow(0 6px 14px rgba(56, 34, 22, 0.15));
+        animation: float 2.8s ease-in-out infinite;
+      }
+
+      .splash-title {
+        font-size: 1.9rem;
+        font-weight: 700;
+        letter-spacing: 0.12rem;
+        color: var(--hunter-green);
+        margin-bottom: 0.4rem;
+      }
+
+      .splash-subtitle {
+        font-size: 0.95rem;
+        color: var(--bistre);
+        opacity: 0.85;
+        margin-bottom: 1.5rem;
+      }
+
+      .progress-track {
+        width: 260px;
+        height: 8px;
+        background-color: rgba(192, 140, 90, 0.25);
+        border-radius: 999px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .progress-bar {
+        width: 45%;
+        height: 100%;
+        background: linear-gradient(90deg, var(--hunter-green), var(--lawn-green));
+        border-radius: 999px;
+        position: absolute;
+        animation: loading 1.4s ease-in-out infinite;
+      }
+
+      @keyframes loading {
+        0% {
+          left: -45%;
+        }
+        50% {
+          left: 30%;
+          width: 60%;
+        }
+        100% {
+          left: 100%;
+          width: 45%;
+        }
+      }
+
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0px);
+        }
+        50% {
+          transform: translateY(-6px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="splash-card">
+      <img
+        class="splash-image"
+        src="./resources/images/saf_bg.png"
+        alt="Canteiro Agroflorestal"
+      />
+      <h1 class="splash-title">Canteiro Agroflorestal</h1>
+      <p class="splash-subtitle">Iniciando serviços e banco de dados...</p>
+      <div class="progress-track">
+        <div class="progress-bar"></div>
+      </div>
+    </div>
+  </body>
+</html>
