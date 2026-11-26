@@ -12,7 +12,6 @@ let backendCanteiroProcess = null;
 const isDev = process.argv.includes('--dev');
 
 // Always use Electron's own executable in Node mode (ELECTRON_RUN_AS_NODE=1)
-// This avoids spawning extra Chromium GUI instances in dev and eliminates the 80MB bundled node.exe in prod
 const nodePath = process.execPath;
 
 // DEBUG: Electron main process

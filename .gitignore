@@ -6,6 +6,9 @@ package-lock.json
 .cache/
 build-resources/
 
+#IA
+.github/
+
 # macOS
 .DS_Store
 
@@ -23,6 +26,7 @@ yarn-error.log*
 
 # Environment files
 .env
+venv/
 .env.local
 .env.*.local
 
@@ -49,6 +53,9 @@ coverage/
 *.sqlite
 *.sqlite3
 database.sqlite
+
+# Node binary bundled for packaged app
+resources/node.exe
 
 # IDE and OS specific
 .vscode/
