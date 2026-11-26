@@ -186,25 +186,309 @@ label, legend {
     width: 2em;
 }
 
-/* Table */
+/* Table & Visualization Workspace */
+.viz-workspace {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 92%;
+    max-width: 66rem;
+    margin: 1.2rem auto;
+    padding: 1.2rem;
+    background-color: #f9fff0;
+    border: 1px solid var(--lawn-green);
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 16px rgba(56, 34, 22, 0.08);
+    gap: 1rem;
+}
+
+.viz-header-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.8rem;
+}
+
+.kpi-card {
+    background: #ffffff;
+    border: 1px solid rgba(150, 234, 86, 0.7);
+    border-left: 5px solid var(--hunter-green);
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.kpi-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--hunter-green);
+    font-weight: 600;
+}
+
+.kpi-value {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--bistre);
+    letter-spacing: 0.03em;
+}
+
+.viz-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
 #tabela_resultado {
     display: none;
-    transition: visibility 0s, opacity 0.5s linear;
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    letter-spacing: 0.04em;
 }
-#tabela_resultado {
-    margin: 1rem;
-}
+
 th, td {
-    border: 1px dashed var(--lion);
+    border: 1px solid rgba(192, 140, 90, 0.35);
     text-align: center;
-    padding: 0.5rem;
+    padding: 0.55rem 0.75rem;
 }
+
 th {
-    font-weight: 700;
-    background-color: rgb(253, 243, 234);
+    font-weight: 600;
+    font-size: 0.85rem;
+    background-color: rgb(244, 251, 232);
+    color: var(--hunter-green);
 }
+
 td {
-    font-size: 0.9em;
+    font-size: 0.85rem;
+}
+
+.stratum-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+#graphDiv {
+    width: 100%;
+    min-height: 460px;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    border: 1px solid rgba(62, 99, 49, 0.2);
+}
+
+/* Interactive Growth Simulation Controls */
+.growth-controls {
+    background: #ffffff;
+    border: 1px solid rgba(192, 140, 90, 0.4);
+    border-radius: 0.6rem;
+    padding: 0.85rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    letter-spacing: 0.03em;
+}
+
+.controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.sim-btn {
+    padding: 0.45rem 0.95rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--lion);
+    background: #fff;
+    color: var(--bistre);
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.sim-btn:hover {
+    background: var(--nyanza);
+}
+
+.sim-btn--primary {
+    background: var(--hunter-green);
+    color: #ffffff;
+    border-color: var(--hunter-green);
+}
+
+.sim-btn--primary:hover {
+    background: #2e4c23;
+}
+
+.sim-speed-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+}
+
+.sim-select {
+    padding: 0.35rem 0.6rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--lawn-green);
+    font-size: 0.85rem;
+}
+
+.sim-day-badge {
+    margin-left: auto;
+    background: var(--nyanza);
+    border: 1px solid var(--lawn-green);
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.88rem;
+}
+
+.controls-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.sim-slider {
+    flex: 1;
+    accent-color: var(--hunter-green);
+    cursor: pointer;
+}
+
+/* Harvest Timeline Strip */
+.harvest-timeline {
+    background: #ffffff;
+    border: 1px solid rgba(192, 140, 90, 0.4);
+    border-radius: 0.6rem;
+    padding: 0.85rem 1.1rem;
+    letter-spacing: 0.02em;
+}
+
+.timeline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--hunter-green);
+    margin-bottom: 0.65rem;
+}
+
+.timeline-legend-hint {
+    font-weight: 200;
+    font-size: 0.75rem;
+    color: var(--bistre);
+}
+
+.timeline-tracks {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.timeline-cursor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: #d32f2f;
+    z-index: 5;
+    pointer-events: none;
+    transition: left 0.05s linear;
+}
+
+.timeline-track-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.timeline-track-label {
+    font-size: 0.76rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.dot-indicator {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.timeline-track-bar {
+    position: relative;
+    height: 12px;
+    background: #f1f5eb;
+    border-radius: 999px;
+    border: 1px solid rgba(62, 99, 49, 0.18);
+}
+
+.harvest-dot {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 1px solid #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Toast Notifications */
+.toast-container {
+    position: fixed;
+    top: 1.2rem;
+    right: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    z-index: 9999;
+}
+
+.toast {
+    min-width: 18rem;
+    max-width: 26rem;
+    padding: 0.75rem 1.1rem;
+    border-radius: 0.5rem;
+    background: var(--bistre);
+    color: #fff;
+    font-size: 0.88rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.toast--success {
+    background: var(--hunter-green);
+    border-left: 5px solid var(--lawn-green);
+}
+
+.toast--error {
+    background: #b71c1c;
+    border-left: 5px solid #ffcdd2;
+}
+
+.toast--hide {
+    opacity: 0;
+    transform: translateX(30px);
 }
 
 /*weather aside*/

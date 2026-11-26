@@ -85,9 +85,15 @@
                 <button type="button" class="btn" id="limparVisualizacaoBtn" style="display: none;">Limpar</button>
             </section>
         </form>
-        <table id="tabela_resultado">
-        </table>
-        <div id="graphDiv"></div>
+        <section id="visualization-workspace" class="viz-workspace" style="display: none;">
+            <div class="viz-header-cards" id="saf-kpi-cards"></div>
+            <div class="viz-table-wrapper">
+                <table id="tabela_resultado"></table>
+            </div>
+            <div id="graphDiv"></div>
+            <div id="growth-controls" class="growth-controls"></div>
+            <div id="harvest-timeline" class="harvest-timeline"></div>
+        </section>
     </main>
     <aside class="aside">
         <section id="toggleBtnSection">

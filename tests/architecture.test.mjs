@@ -35,6 +35,10 @@ import {
   deleteCanteiro,
   getCanteiroDistribuido
 } from '../backend/agroforestry_systems_design/src/controllers/canteiroController.js';
+import {
+  calcularEstadoPlantaNoDia,
+  formatarDuracaoDias
+} from '../frontend/meu_canteiro_front_end/modules/canteiro.js';
 
 // Helper to invoke an Express controller handler in-process without opening TCP sockets
 async function callController(handler, { body = {}, query = {}, params = {} } = {}) {
@@ -290,3 +294,72 @@ test('6. Backend 2 (Agroforestry Design): Full Canteiro Lifecycle (Create, Edit 
   });
   assert.equal(getAfterDel.status, 404);
 });
+
+test('7. Frontend Plant Growth Engine & Harvest Cycle Math (calcularEstadoPlantaNoDia)', () => {
+  const abobora = { nome_planta: 'Abóbora', estrato: 'baixo', diametro: 40, tempo_colheita: 90 };
+
+  // Day 0: initial seedling is visible (> 0 cm) with 0% harvest progress
+  const dia0 = calcularEstadoPlantaNoDia(abobora, 0);
+  assert.ok(dia0.diametroAtual > 0, 'Day 0 seedling should be visible (> 0cm)');
+  assert.equal(dia0.progressoPct, 0);
+  assert.equal(dia0.colheitasRealizadas, 0);
+  assert.equal(dia0.emJanelaDeColheita, false);
+
+  // Day 45 (50% of 90-day cycle)
+  const dia45 = calcularEstadoPlantaNoDia(abobora, 45);
+  assert.equal(dia45.progressoPct, 50);
+  assert.equal(dia45.colheitasRealizadas, 0);
+  assert.ok(dia45.diametroAtual > dia0.diametroAtual);
+
+  // Day 90 (Exact Harvest Day #1): Canopy must reach 100% full diameter (40 cm) instead of vanishing to 0!
+  const dia90 = calcularEstadoPlantaNoDia(abobora, 90);
+  assert.equal(dia90.diametroAtual, 40, 'Plant must be at full 40cm diameter on harvest day 90');
+  assert.equal(dia90.progressoPct, 100);
+  assert.equal(dia90.colheitasRealizadas, 1);
+  assert.equal(dia90.diasParaProximaColheita, 0);
+  assert.equal(dia90.emJanelaDeColheita, true);
+
+  // Day 91 (Day 1 of Cycle #2): Replanted / new cycle starts small and grows toward Harvest #2
+  const dia91 = calcularEstadoPlantaNoDia(abobora, 91);
+  assert.ok(dia91.diametroAtual < dia90.diametroAtual);
+  assert.equal(dia91.colheitasRealizadas, 1);
+  assert.equal(dia91.diasParaProximaColheita, 89);
+
+  // Check human-friendly duration formatter
+  assert.equal(formatarDuracaoDias(0), '0 dias');
+  assert.equal(formatarDuracaoDias(420), '1 ano, 1 mês, 25 dias');
+});
+
+test('8. Frontend UI & Visualization Workspace Wiring Checks', () => {
+  const indexHtml = fs.readFileSync(
+    path.join(rootDir, 'frontend', 'meu_canteiro_front_end', 'index.html'),
+    'utf8'
+  );
+  const canteiroJs = fs.readFileSync(
+    path.join(rootDir, 'frontend', 'meu_canteiro_front_end', 'modules', 'canteiro.js'),
+    'utf8'
+  );
+  const plantasJs = fs.readFileSync(
+    path.join(rootDir, 'frontend', 'meu_canteiro_front_end', 'modules', 'plantas.js'),
+    'utf8'
+  );
+
+  // Verify index.html includes the new visualization workspace elements
+  assert.match(indexHtml, /id="visualization-workspace"/);
+  assert.match(indexHtml, /id="saf-kpi-cards"/);
+  assert.match(indexHtml, /id="growth-controls"/);
+  assert.match(indexHtml, /id="harvest-timeline"/);
+
+  // Verify canteiro.js uses real-time Plotly.restyle + requestAnimationFrame instead of pre-allocating frames
+  assert.match(canteiroJs, /Plotly\.restyle/);
+  assert.match(canteiroJs, /requestAnimationFrame/);
+  assert.equal(canteiroJs.includes('Plotly.addFrames'), false, 'Should not use slow Plotly.addFrames');
+
+  // Verify plantas.js no longer calls blocking window.location.reload()
+  assert.equal(
+    plantasJs.includes('window.location.reload()'),
+    false,
+    'plantas.js should update in-place without window.location.reload()'
+  );
+});
+

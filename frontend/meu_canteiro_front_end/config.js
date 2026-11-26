@@ -7,6 +7,6 @@ export const config = {
 };
 
 // Check if running in Electron
-if (window.api) {
+if (typeof window !== 'undefined' && window.api) {
     console.log('Running in Electron environment');
 }

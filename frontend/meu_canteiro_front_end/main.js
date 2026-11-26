@@ -1,13 +1,15 @@
-import { procurarIdCidade, buscarPrevisao, mostrarPrevisao } from './modules/previsao-tempo.js'
-import { adicionarPlanta, editarPlanta, removerPlanta } from './modules/plantas.js'
-import { 
-  todasPlantas, 
+import { procurarIdCidade, buscarPrevisao, mostrarPrevisao } from './modules/previsao-tempo.js';
+import { adicionarPlanta, editarPlanta, removerPlanta } from './modules/plantas.js';
+import {
+  todasPlantas,
   criarCanteiro,
   carregarCanteiros,
   editarCanteiro,
   deletarCanteiro,
-  visualizarCanteiro
-} from './modules/canteiro.js'
+  visualizarCanteiro,
+  stopGrowthAnimation,
+  showToast
+} from './modules/canteiro.js';
 
 /*
   --------------------------------------------------------------------------------------
@@ -19,7 +21,7 @@ const addBtn = document.getElementById('addBtn');
 const delBtn = document.getElementById('delBtn');
 const editBtn = document.getElementById('editBtn');
 const toggleBtnSection = document.getElementById('toggleBtnSection');
-const toggleBtns = toggleBtnSection.childNodes;
+const toggleBtns = toggleBtnSection.querySelectorAll('.toggleFormBtn');
 const selectCanteiro = document.getElementById('select-canteiro');
 const canteiroActions = document.getElementById('canteiro-actions');
 const criarBtn = document.getElementById('criarCanteiroBtn');
@@ -31,7 +33,73 @@ const limparBtn = document.getElementById('limparVisualizacaoBtn');
 const canteiroForm = document.getElementById('canteiro--form');
 const weatherForm = document.getElementById('weatherForm');
 const weatherForcastDiv = document.getElementById('weatherForcastDiv');
+const nomePlantaEditSelect = document.getElementById('nomePlantaEdit');
+
 let todosCanteiros = [];
+let catalogoPlantas = [];
+
+/*
+  --------------------------------------------------------------------------------------
+  Função para recarregar o catálogo de plantas sem dar reload na página inteira
+  --------------------------------------------------------------------------------------
+*/
+async function atualizarCatalogoPlantas() {
+  try {
+    const data = await todasPlantas();
+    catalogoPlantas = data.plantas || [];
+
+    // Limpa selects de estratos do canteiro
+    ['baixo', 'medio', 'alto', 'emergente'].forEach((estrato) => {
+      const sel = document.getElementById(`canteiro_${estrato}`);
+      if (sel) sel.innerHTML = '<option value=""></option>';
+    });
+
+    // Limpa selects de edição e deleção de plantas
+    const editSel = document.getElementById('nomePlantaEdit');
+    const delSel = document.getElementById('delete_select');
+    if (editSel) editSel.innerHTML = '';
+    if (delSel) delSel.innerHTML = '';
+
+    catalogoPlantas.forEach((planta) => {
+      inserirSelectionForm(planta, 'canteiro');
+      if (editSel) inserirSelectionForm(planta, 'nomePlantaEdit');
+      if (delSel) inserirSelectionForm(planta, 'delete_select');
+    });
+
+    preencherCamposEdicaoPlanta();
+  } catch (error) {
+    console.error('Erro ao carregar catálogo de plantas:', error);
+  }
+}
+
+/*
+  --------------------------------------------------------------------------------------
+  Preenche automaticamente os inputs do formulário de Editar Planta ao selecionar uma espécie
+  --------------------------------------------------------------------------------------
+*/
+function preencherCamposEdicaoPlanta() {
+  if (!nomePlantaEditSelect) return;
+  const nomeSelecionado = nomePlantaEditSelect.value;
+  const planta = catalogoPlantas.find((p) => p.nome_planta === nomeSelecionado);
+  if (!planta) return;
+
+  const editEstrato = document.getElementById('editEstrato');
+  const editTempoColheita = document.getElementById('editTempoColheita');
+  const editEspacamento = document.getElementById('editEspacamento');
+
+  if (editEstrato) editEstrato.value = planta.estrato || '';
+  if (editTempoColheita) editTempoColheita.value = planta.tempo_colheita ?? '';
+  if (editEspacamento) editEspacamento.value = planta.espacamento ?? '';
+}
+
+function limparAreaVisualizacao() {
+  stopGrowthAnimation();
+  if (typeof Plotly !== 'undefined' && document.getElementById('graphDiv')) {
+    Plotly.purge('graphDiv');
+  }
+  const vizWorkspace = document.getElementById('visualization-workspace');
+  if (vizWorkspace) vizWorkspace.style.display = 'none';
+}
 
 /*
   --------------------------------------------------------------------------------------
@@ -41,20 +109,17 @@ let todosCanteiros = [];
 start();
 
 function start() {
-  // Adiciona plantas ao formulário do canteiro
-  todasPlantas()
-    .then((data) => {
-      data.plantas.forEach(planta => inserirSelectionForm(planta, 'canteiro'))
-    })
-    .catch((error) => {
-      console.error('Error:', error);
-    });
-  
-  //Carreando canteiros no selectCanteiros
-  carregarCanteiros(selectCanteiro, canteiroActions, canteiroForm)
-    .then((canteiros) => {
-      todosCanteiros = canteiros;
-    });
+  // Carrega plantas no formulário do canteiro e nos selects laterais
+  atualizarCatalogoPlantas();
+
+  if (nomePlantaEditSelect) {
+    nomePlantaEditSelect.addEventListener('change', preencherCamposEdicaoPlanta);
+  }
+
+  // Carregando canteiros no selectCanteiros
+  carregarCanteiros(selectCanteiro, canteiroActions, canteiroForm).then((canteiros) => {
+    todosCanteiros = canteiros;
+  });
 
   /*
   --------------------------------------------------------------------------------------
@@ -62,7 +127,7 @@ function start() {
   --------------------------------------------------------------------------------------
   */
   criarBtn.addEventListener('click', () => {
-    Plotly.purge('graphDiv');
+    limparAreaVisualizacao();
     limparFormulario();
     document.getElementById('canteiro_nome').readOnly = false;
     salvarBtn.textContent = 'Salvar Canteiro';
@@ -79,64 +144,69 @@ function start() {
   */
   salvarBtn.addEventListener('click', async () => {
     const nomeInput = document.getElementById('canteiro_nome');
-    const nome = nomeInput.value;
-    const x = parseInt(document.getElementById('canteiro_x').value);
-    const y = parseInt(document.getElementById('canteiro_y').value);
+    const nome = nomeInput.value.trim();
+    const x = parseInt(document.getElementById('canteiro_x').value, 10);
+    const y = parseInt(document.getElementById('canteiro_y').value, 10);
 
-    if (!nome || isNaN(x) || isNaN(y)) {
-        alert('Nome, X e Y devem ser preenchidos corretamente!');
-        return;
+    if (!nome || isNaN(x) || isNaN(y) || x <= 0 || y <= 0) {
+      showToast('Nome, Eixo X e Eixo Y devem ser preenchidos com valores positivos!', 'error');
+      return;
     }
 
-    let canteiro;
-
-    // Criação de canteiro com seleção de plantas
     const emergente = document.getElementById('canteiro_emergente').value;
     const alto = document.getElementById('canteiro_alto').value;
     const medio = document.getElementById('canteiro_medio').value;
     const baixo = document.getElementById('canteiro_baixo').value;
-    
+
     if (![emergente, alto, medio, baixo].every(Boolean)) {
-        alert('Todos os estratos devem ser selecionados!');
-        return;
+      showToast('Todos os 4 estratos devem ser selecionados!', 'error');
+      return;
     }
-    
-    canteiro = {
-        nome_canteiro: nome,
-        x_canteiro: x,
-        y_canteiro: y,
-        plantas_canteiro: [
-            { estrato: 'emergente', id_planta: emergente },
-            { estrato: 'alto', id_planta: alto },
-            { estrato: 'medio', id_planta: medio },
-            { estrato: 'baixo', id_planta: baixo }
-        ]
+
+    const canteiro = {
+      nome_canteiro: nome,
+      x_canteiro: x,
+      y_canteiro: y,
+      plantas_canteiro: [
+        { estrato: 'emergente', id_planta: emergente },
+        { estrato: 'alto', id_planta: alto },
+        { estrato: 'medio', id_planta: medio },
+        { estrato: 'baixo', id_planta: baixo }
+      ]
     };
 
     try {
-        if (salvarBtn.textContent.includes('Editar')) {
-            nomeInput.readOnly = true;
-            await editarCanteiro(canteiro);
-        } else {
-            nomeInput.readOnly = false;
-            await criarCanteiro(canteiro);
-        }
-
-        alert('Canteiro salvo com sucesso!');
+      if (salvarBtn.textContent.includes('Editar')) {
+        nomeInput.readOnly = true;
+        await editarCanteiro(canteiro);
+        showToast(`Canteiro "${nome}" atualizado com sucesso!`, 'success');
+      } else {
+        nomeInput.readOnly = false;
+        await criarCanteiro(canteiro);
+        showToast(`Canteiro "${nome}" criado com sucesso!`, 'success');
+      }
     } catch (e) {
-        console.error(e);
-        return;
+      console.error(e);
+      return;
     }
 
-    await carregarCanteiros(
-        document.getElementById('select-canteiro'),
-        document.getElementById('canteiro-actions'),
-        document.getElementById('canteiro--form')
+    todosCanteiros = await carregarCanteiros(
+      document.getElementById('select-canteiro'),
+      document.getElementById('canteiro-actions'),
+      document.getElementById('canteiro--form')
     );
 
-    document.getElementById('canteiro--form').style.display = 'none';
-    nomeInput.readOnly = false;
-    salvarBtn.textContent = 'Salvar Canteiro';
+    // Seleciona e já exibe o canteiro salvo para facilitar visualização imediata
+    selectCanteiro.value = nome;
+    const salvo = todosCanteiros.find((c) => c.nome_canteiro === nome);
+    if (salvo) {
+      preencherFormulario(salvo);
+      form.style.display = 'block';
+      deletarBtn.style.display = 'inline-block';
+      visualizarBtn.style.display = 'inline-block';
+      visualizarCanteiro(nome);
+      limparBtn.style.display = 'inline-block';
+    }
   });
 
   /*
@@ -146,17 +216,17 @@ function start() {
   */
   selectCanteiro.addEventListener('change', async function () {
     const nomeSelecionado = this.value;
-    visualizarBtn.style.display = 'block';
-    limparBtn.style.display = 'block';
-    Plotly.purge('graphDiv');
+    visualizarBtn.style.display = 'inline-block';
+    limparBtn.style.display = 'inline-block';
+    limparAreaVisualizacao();
 
     if (!nomeSelecionado) {
-        limparFormulario();
-        document.getElementById('canteiro_nome').readOnly = false;
-        salvarBtn.textContent = 'Salvar Canteiro';
-        deletarBtn.style.display = 'none';
-        form.style.display = 'block';
-        return;
+      limparFormulario();
+      document.getElementById('canteiro_nome').readOnly = false;
+      salvarBtn.textContent = 'Salvar Canteiro';
+      deletarBtn.style.display = 'none';
+      form.style.display = 'none';
+      return;
     }
 
     todosCanteiros = await carregarCanteiros(
@@ -164,21 +234,19 @@ function start() {
       document.getElementById('canteiro-actions'),
       document.getElementById('canteiro--form')
     );
-    const canteiroSelecionado = todosCanteiros.find(c => c.nome_canteiro === nomeSelecionado);
+    selectCanteiro.value = nomeSelecionado;
+    const canteiroSelecionado = todosCanteiros.find((c) => c.nome_canteiro === nomeSelecionado);
 
     if (!canteiroSelecionado) {
-        alert("Canteiro não encontrado na lista.");
-        return;
+      showToast('Canteiro não encontrado na lista.', 'error');
+      return;
     }
 
     preencherFormulario(canteiroSelecionado);
 
-    console.log(canteiroSelecionado); //------Debug
-
     deletarBtn.style.display = 'inline-block';
     form.style.display = 'block';
   });
-
 
   /*
   --------------------------------------------------------------------------------------
@@ -186,39 +254,37 @@ function start() {
   --------------------------------------------------------------------------------------
   */
   function preencherFormulario(c) {
-
-    // Preenche os campos
     const nomeInput = document.getElementById('canteiro_nome');
     const xInput = document.getElementById('canteiro_x');
     const yInput = document.getElementById('canteiro_y');
     nomeInput.value = c.nome_canteiro;
-    nomeInput.readOnly = true; // impede alterações no nome
+    nomeInput.readOnly = true;
 
     xInput.value = c.x_canteiro;
-    xInput.readOnly = false; // permite edição do X
+    xInput.readOnly = false;
     yInput.value = c.y_canteiro;
-    yInput.readOnly = false; // permite edição do Y
+    yInput.readOnly = false;
 
-    // Define o modo de edição
     const salvarBtn = document.getElementById('saveCanteiroBtn');
     salvarBtn.textContent = 'Editar Canteiro';
 
     const plantas = c.plantas_canteiro?.plantas || [];
     const estratos = ['emergente', 'alto', 'medio', 'baixo'];
 
-    estratos.forEach(estrato => {
-        const select = document.getElementById(`canteiro_${estrato}`);
-        const planta = plantas.find(p => p.estrato.toLowerCase() === estrato);
+    estratos.forEach((estrato) => {
+      const select = document.getElementById(`canteiro_${estrato}`);
+      const planta = plantas.find((p) => p.estrato.toLowerCase() === estrato);
 
-        if (planta && select) {
-            for (let i = 0; i < select.options.length; i++) {
-                const option = select.options[i];
-                if (option.textContent.trim().toLowerCase() === planta.nome_planta.trim().toLowerCase()) {
-                    select.selectedIndex = i;
-                    break;
-                }
-            }
+      if (planta && select) {
+        for (let i = 0; i < select.options.length; i++) {
+          const option = select.options[i];
+          const optionNome = (option.dataset.nomePlanta || option.textContent).trim().toLowerCase();
+          if (optionNome === planta.nome_planta.trim().toLowerCase()) {
+            select.selectedIndex = i;
+            break;
+          }
         }
+      }
     });
   }
 
@@ -232,34 +298,26 @@ function start() {
     const nomeCanteiro = nomeInput.value;
 
     if (!nomeCanteiro) {
-        alert("Selecione um canteiro para deletar.");
-        return;
+      showToast('Selecione um canteiro para deletar.', 'error');
+      return;
     }
 
-    const confirmar = confirm(`Tem certeza que deseja deletar o canteiro "${nomeCanteiro}"?`);
-
-    if (!confirmar) return;
-
     try {
-        await deletarCanteiro(nomeCanteiro);
+      await deletarCanteiro(nomeCanteiro);
 
-        // Pós deleção
-        Plotly.purge('graphDiv'); // limpa gráfico se houver
-        deletarBtn.style.display = 'none';
-        document.getElementById('limparVisualizacaoBtn').style.display = 'none';
+      limparAreaVisualizacao();
+      deletarBtn.style.display = 'none';
+      document.getElementById('limparVisualizacaoBtn').style.display = 'none';
 
-        // Recarrega o select
-        todosCanteiros = await carregarCanteiros(
-            document.getElementById('select-canteiro'),
-            document.getElementById('canteiro-actions'),
-            document.getElementById('canteiro--form')
-        );
+      todosCanteiros = await carregarCanteiros(
+        document.getElementById('select-canteiro'),
+        document.getElementById('canteiro-actions'),
+        document.getElementById('canteiro--form')
+      );
 
-        // Limpa seleção
-        limparFormulario();
-
+      limparFormulario();
     } catch (err) {
-        console.warn("Erro ao tentar deletar:", err);
+      console.warn('Erro ao tentar deletar:', err);
     }
   });
 
@@ -273,8 +331,8 @@ function start() {
     const nomeCanteiro = selectNome.value;
 
     if (!nomeCanteiro) {
-        alert("Selecione um canteiro.");
-        return;
+      showToast('Selecione um canteiro.', 'error');
+      return;
     }
 
     visualizarCanteiro(nomeCanteiro);
@@ -283,59 +341,47 @@ function start() {
 
   limparBtn.addEventListener('click', () => {
     const selectNome = document.getElementById('canteiro_nome');
-    // Limpa o conteúdo do gráfico
-    Plotly.purge('graphDiv');
+    limparAreaVisualizacao();
 
-    // Opcional: esconder o botão novamente
     limparBtn.style.display = 'none';
-    // Reset UI pós-salvamento
     document.getElementById('canteiro--form').style.display = 'none';
     selectNome.readOnly = false;
     salvarBtn.textContent = 'Salvar Canteiro';
-    
+
     carregarCanteiros(
-        document.getElementById('select-canteiro'),
-        document.getElementById('canteiro-actions'),
-        document.getElementById('canteiro--form')
+      document.getElementById('select-canteiro'),
+      document.getElementById('canteiro-actions'),
+      document.getElementById('canteiro--form')
     );
   });
 
   /*
     --------------------------------------------------------------------------------------
-    Método para ouvir evento de clicar no botão #addBtn (Adicionar)
+    Eventos de Adicionar, Editar e Deletar Planta (atualizam selects in-place sem reload)
     --------------------------------------------------------------------------------------
   */
-  addBtn.addEventListener('click', function(event){
-      event.preventDefault();
-      adicionarPlanta();
-  }); 
-
-  /*
-    --------------------------------------------------------------------------------------
-    Método para ouvir evento de clicar no botão #editBtn (Editar)
-    --------------------------------------------------------------------------------------
-  */
-  editBtn.addEventListener('click', function(event){
+  addBtn.addEventListener('click', function (event) {
     event.preventDefault();
-    editarPlanta();
+    adicionarPlanta(atualizarCatalogoPlantas);
+  });
+
+  editBtn.addEventListener('click', function (event) {
+    event.preventDefault();
+    editarPlanta(atualizarCatalogoPlantas);
+  });
+
+  delBtn.addEventListener('click', function (event) {
+    event.preventDefault();
+    removerPlanta(atualizarCatalogoPlantas);
   });
 
   /*
     --------------------------------------------------------------------------------------
-    Método para ouvir evento de clicar no botão #delBtn (deletar)
-    --------------------------------------------------------------------------------------
-  */
-  delBtn.addEventListener('click', function(event){
-    event.preventDefault();
-    removerPlanta();
-  });
-    /*
-    --------------------------------------------------------------------------------------
-    Método para eventos de clicar nos .searchCityBtn 
+    Método para eventos de clicar no #searchCityBtn (Previsão do tempo)
     --------------------------------------------------------------------------------------
   */
   forcastBtn.addEventListener('click', async function () {
-    const cityName = document.getElementById('cityWeather').value;
+    const cityName = document.getElementById('cityWeather').value.trim();
     const forcastDaysInput = document.getElementById('forcastDays').value;
 
     if (forcastBtn.textContent === 'Retornar') {
@@ -345,82 +391,59 @@ function start() {
       weatherForm.style.display = 'flex';
     } else if (forcastBtn.textContent === 'Previsão') {
       if (cityName === '') {
-        alert('O nome da cidade deve ser preenchido.');
+        showToast('O nome da cidade deve ser preenchido.', 'error');
       } else if (forcastDaysInput > 6) {
-        alert('O número máximo de dias é 6.');
+        showToast('O número máximo de dias para previsão é 6.', 'error');
       } else {
-        const cityId = await procurarIdCidade(cityName);
-        const data = await buscarPrevisao(cityId, forcastDaysInput);
-        mostrarPrevisao(data);
-        forcastBtn.innerText = 'Retornar';
+        try {
+          const cityId = await procurarIdCidade(cityName);
+          const data = await buscarPrevisao(cityId, forcastDaysInput);
+          mostrarPrevisao(data);
+          forcastBtn.innerText = 'Retornar';
+        } catch (err) {
+          showToast('Não foi possível obter a previsão para esta cidade.', 'error');
+        }
       }
-    } else {
-      throw new Error('No button value');
     }
   });
+
   /*
     --------------------------------------------------------------------------------------
-    Método para ouvir eventos de clicar nos .toggleFormBtn 
+    Método para ouvir eventos de clicar nos .toggleFormBtn
     --------------------------------------------------------------------------------------
   */
-  toggleBtns.forEach(button => {
-    button.addEventListener('click', function toggleBtnLogic(event){
+  toggleBtns.forEach((button) => {
+    button.addEventListener('click', function toggleBtnLogic(event) {
       event.preventDefault();
-    
-      const btnClass = event.target.className;
-      //propagar click para ícone
-      let btnId;
-      btnClass == 'toggleBtnImg'
-        ? btnId = event.target.parentNode.id
-        : btnId = event.target.id;
-      
-      // Selecionar botão e ícone
-      const btn = document.getElementById(`${btnId}`);
-      const icon = document.getElementById(`${btn.children[0].id}`);
-      // Selecionar formulário 
-      const formId = btnId.substring(0, btnId.indexOf('_'));
-      const form = document.getElementById(`${formId}`);
-      // Pegar o primeiro <select> no form
-      const firstSelect = form.querySelectorAll("select")[0];
-    
-      // Mudar ícone no click
-      if (btn.value == 'true') {
-        form.style.display='none';
-        icon.src = './resources/images/expand_more.svg';
-        btn.value = 'false'
-      } else if (btn.value == 'false') {
-        // Esconder formulários não usados
-        toggleBtns.forEach(b => {
-          if (b.value == 'true') {
-            b.value = 'false'
-            // Selecionar e esconder formulários.
-            const fId = b.id.substring(0, b.id.indexOf('_'));
-            const f = document.getElementById(`${fId}`);
-            f.style.display='none';
-            // Selecionar e trocar ícones
-            const i = document.getElementById(`${b.children[0].id}`);
-            i.src = './resources/images/expand_more.svg';
-          };
-        });
-        form.style.display='flex';
-        icon.src = './resources/images/expand_less.svg';
-        btn.value = 'true'
-        // Inserir nome das plantas no primeiro option do formulário
-        if (firstSelect && firstSelect.childElementCount == 0) {
-          todasPlantas()
-            .then((data) => {
-              data.plantas.forEach(planta => inserirSelectionForm(planta, firstSelect.id))
-            })
-            .catch((error) => {
-              console.error('Error:', error);
-            });
-        }
-      } else {
-        throw new Error('No button value');
-      }
-    }); 
-  });
 
+      const btn = event.currentTarget;
+      const btnId = btn.id;
+      const icon = btn.querySelector('img');
+      const formId = btnId.substring(0, btnId.indexOf('_'));
+      const targetForm = document.getElementById(formId);
+
+      if (btn.value === 'true') {
+        targetForm.style.display = 'none';
+        if (icon) icon.src = './resources/images/expand_more.svg';
+        btn.value = 'false';
+      } else {
+        toggleBtns.forEach((b) => {
+          if (b.value === 'true') {
+            b.value = 'false';
+            const fId = b.id.substring(0, b.id.indexOf('_'));
+            const f = document.getElementById(fId);
+            if (f) f.style.display = 'none';
+            const i = b.querySelector('img');
+            if (i) i.src = './resources/images/expand_more.svg';
+          }
+        });
+        targetForm.style.display = 'flex';
+        if (icon) icon.src = './resources/images/expand_less.svg';
+        btn.value = 'true';
+        preencherCamposEdicaoPlanta();
+      }
+    });
+  });
 }
 
 /*
@@ -429,22 +452,23 @@ function start() {
   --------------------------------------------------------------------------------------
 */
 function inserirSelectionForm(planta, formId) {
-
-  let select;
-  if (formId == 'canteiro') {
-    select = document.getElementById(`${formId}_${planta.estrato}`);
+  if (formId === 'canteiro') {
+    const select = document.getElementById(`${formId}_${planta.estrato}`);
+    if (!select) return;
     const option = document.createElement('option');
-    option.text = `${planta.nome_planta}`;
+    option.text = `${planta.nome_planta} (${planta.espacamento}cm • ${planta.tempo_colheita}d)`;
     option.value = `${planta.id_planta}`;
+    option.dataset.nomePlanta = planta.nome_planta;
     select.add(option);
   } else {
-    select = document.getElementById(`${formId}`);
+    const select = document.getElementById(formId);
+    if (!select) return;
     const option = document.createElement('option');
     option.text = `${planta.nome_planta}`;
     option.value = `${planta.nome_planta}`;
     select.add(option);
   }
-};
+}
 
 /*
   --------------------------------------------------------------------------------------
@@ -457,8 +481,8 @@ function limparFormulario() {
   document.getElementById('canteiro_y').value = '';
 
   const estratos = ['baixo', 'medio', 'alto', 'emergente'];
-  estratos.forEach(estrato => {
-      const select = document.getElementById(`canteiro_${estrato}`);
-      if (select) select.value = '';
+  estratos.forEach((estrato) => {
+    const select = document.getElementById(`canteiro_${estrato}`);
+    if (select) select.value = '';
   });
 }

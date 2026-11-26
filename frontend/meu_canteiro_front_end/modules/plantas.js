@@ -1,4 +1,6 @@
 import { config } from '../config.js';
+import { showToast } from './canteiro.js';
+
 const { meuCanteiroApi } = config;
 
 /*
@@ -7,28 +9,24 @@ const { meuCanteiroApi } = config;
   --------------------------------------------------------------------------------------
 */
 async function putPlanta(
-                          inputNomePlanta, 
-                          inputNovoEstrato, 
-                          inputTempoColheita,
-                          inputEspacamento,
-                        ) {
+    inputNomePlanta,
+    inputNovoEstrato,
+    inputTempoColheita,
+    inputEspacamento
+) {
+    const formData = new FormData();
 
-  const formData = new FormData();
-  
-  formData.append('nome_planta', inputNomePlanta);
-  formData.append('estrato', inputNovoEstrato);
-  formData.append('tempo_colheita', inputTempoColheita);
-  formData.append('espacamento', inputEspacamento);
+    formData.append('nome_planta', inputNomePlanta);
+    formData.append('estrato', inputNovoEstrato);
+    formData.append('tempo_colheita', inputTempoColheita);
+    formData.append('espacamento', inputEspacamento);
 
-  let url = meuCanteiroApi + '/planta';
-  const response = await fetch(url, {
-    method: 'put',
-    body: formData
-  });
-  if (!response.ok) {
-    throw new Error(`${response.status}`);
-  };
-  return response
+    const url = meuCanteiroApi + '/planta';
+    const response = await fetch(url, {
+        method: 'put',
+        body: formData
+    });
+    return response;
 }
 
 /*
@@ -36,38 +34,50 @@ async function putPlanta(
   Função para adicionar uma nova planta 
   --------------------------------------------------------------------------------------
 */
-function adicionarPlanta() {
-  const inputNomePlanta = document.getElementById('nomePlanta').value;
-  const inputNovoEstrato = document.getElementById('novoEstrato').value;
-  const inputTempoColheita = document.getElementById('tempoColheita').value;
-  const inputEspacamento = document.getElementById('espacamento').value;
-  if (inputNomePlanta === '' || inputNovoEstrato === '') {
-      alert('O nome da planta e o estrato devem ser preenchidos');
-  } else if (isNaN(inputEspacamento)  || isNaN(inputTempoColheita)) {
-      alert('Tempo para colheita e espaçamento convencional precisam ser números!');
-  } else {
-    putPlanta(
-          inputNomePlanta, 
-          inputNovoEstrato, 
-          inputTempoColheita,
-          inputEspacamento,
-      )
-      .then((response) => {
+async function adicionarPlanta(onSuccessCallback) {
+    const inputNomePlanta = document.getElementById('nomePlanta').value.trim();
+    const inputNovoEstrato = document.getElementById('novoEstrato').value;
+    const inputTempoColheita = document.getElementById('tempoColheita').value;
+    const inputEspacamento = document.getElementById('espacamento').value;
+
+    if (inputNomePlanta === '' || inputNovoEstrato === '') {
+        showToast('O nome da planta e o estrato devem ser preenchidos.', 'error');
+        return;
+    }
+    if (
+        inputEspacamento === '' ||
+        inputTempoColheita === '' ||
+        isNaN(inputEspacamento) ||
+        isNaN(inputTempoColheita)
+    ) {
+        showToast('Tempo para colheita e espaçamento precisam ser números!', 'error');
+        return;
+    }
+
+    try {
+        const response = await putPlanta(
+            inputNomePlanta,
+            inputNovoEstrato,
+            inputTempoColheita,
+            inputEspacamento
+        );
+
         if (response.status === 200) {
-          alert('Item adicionado!')
-          window.location.reload();
+            showToast(`Planta "${inputNomePlanta}" adicionada com sucesso!`, 'success');
+            document.getElementById('addForm')?.reset();
+            if (typeof onSuccessCallback === 'function') {
+                await onSuccessCallback();
+            }
         } else if (response.status === 409) {
-          alert('ERRO: Planta de mesmo nome já salvo na base :/')
+            showToast('Erro: Planta de mesmo nome já está salva na base.', 'error');
         } else {
-          alert('ERRO: Não foi possível salvar nova planta :/')
+            showToast('Erro: Não foi possível salvar a nova planta.', 'error');
         }
-      })
-      .catch((error) => {
+    } catch (error) {
         console.error('Error:', error);
-        alert('Erro: ')
-      });
-  };
-};
+        showToast('Erro de conexão ao salvar planta.', 'error');
+    }
+}
 
 /*
   --------------------------------------------------------------------------------------
@@ -75,65 +85,63 @@ function adicionarPlanta() {
   --------------------------------------------------------------------------------------
 */
 async function postPlanta(
-                inputEditNomePlanta, 
-                inputEditEstrato, 
-                inputEditTempoColheita,
-                inputEditEspacamento,
-              ) {
+    inputEditNomePlanta,
+    inputEditEstrato,
+    inputEditTempoColheita,
+    inputEditEspacamento
+) {
+    const formDataEdit = new FormData();
 
-  const formDataEdit = new FormData();
+    formDataEdit.append('nome_planta', inputEditNomePlanta);
+    if (inputEditEstrato) formDataEdit.append('estrato', inputEditEstrato);
+    if (inputEditTempoColheita !== '') formDataEdit.append('tempo_colheita', inputEditTempoColheita);
+    if (inputEditEspacamento !== '') formDataEdit.append('espacamento', inputEditEspacamento);
 
-  formDataEdit.append('nome_planta', inputEditNomePlanta);
-  formDataEdit.append('estrato', inputEditEstrato);
-  formDataEdit.append('tempo_colheita', inputEditTempoColheita);
-  formDataEdit.append('espacamento', inputEditEspacamento);
-
-  let url = meuCanteiroApi + '/planta';
-  const response = await fetch(url, {
-    method: 'post',
-    body: formDataEdit
-  });
-  if (!response.ok) {
-    throw new Error(`${response.status}`);
-  };
-  return response
+    const url = meuCanteiroApi + '/planta';
+    const response = await fetch(url, {
+        method: 'post',
+        body: formDataEdit
+    });
+    return response;
 }
 
 /*
---------------------------------------------------------------------------------------
-Função para editar uma nova planta 
---------------------------------------------------------------------------------------
+  --------------------------------------------------------------------------------------
+  Função para editar uma planta existente
+  --------------------------------------------------------------------------------------
 */
-function editarPlanta() {
-  const inputEditNomePlanta = document.getElementById('nomePlantaEdit').value;
-  const inputEditEstrato = document.getElementById('editEstrato').value;
-  const inputEditTempoColheita = document.getElementById('editTempoColheita').value;
-  const inputEditEspacamento = document.getElementById('editEspacamento').value;
+async function editarPlanta(onSuccessCallback) {
+    const inputEditNomePlanta = document.getElementById('nomePlantaEdit').value;
+    const inputEditEstrato = document.getElementById('editEstrato').value;
+    const inputEditTempoColheita = document.getElementById('editTempoColheita').value;
+    const inputEditEspacamento = document.getElementById('editEspacamento').value;
 
-  if (inputEditNomePlanta === '') {
-    alert('O nome da planta deve ser preenchido');
-  } else {
-    postPlanta(
-      inputEditNomePlanta, 
-      inputEditEstrato, 
-      inputEditTempoColheita,
-      inputEditEspacamento,
-    )
-    .then((response) => {
-      if (response.status === 200) {
-        console.log(response)
-        alert('Item editado!')
-        window.location.reload();
-      } else {
-        alert('ERRO: Não foi possível editar planta :/')
-      }
-    })
-    .catch((error) => {
-      console.error('Error:', error);
-      alert('Erro: ')
-    });
-  };
-};
+    if (inputEditNomePlanta === '') {
+        showToast('O nome da planta deve ser selecionado.', 'error');
+        return;
+    }
+
+    try {
+        const response = await postPlanta(
+            inputEditNomePlanta,
+            inputEditEstrato,
+            inputEditTempoColheita,
+            inputEditEspacamento
+        );
+
+        if (response.status === 200) {
+            showToast(`Planta "${inputEditNomePlanta}" atualizada com sucesso!`, 'success');
+            if (typeof onSuccessCallback === 'function') {
+                await onSuccessCallback();
+            }
+        } else {
+            showToast('Erro: Não foi possível editar a planta.', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showToast('Erro de conexão ao editar planta.', 'error');
+    }
+}
 
 /*
   --------------------------------------------------------------------------------------
@@ -141,38 +149,39 @@ function editarPlanta() {
   --------------------------------------------------------------------------------------
 */
 async function deleteItem(item) {
-  let url = meuCanteiroApi + `/planta?nome_planta=${item}`;
-  const response = await fetch(url, {
-    method: 'delete'
-  });
-  if (!response.ok) {
-    throw new Error(`${response.status}`);
-  };
-  return response;
+    const url = meuCanteiroApi + `/planta?nome_planta=${encodeURIComponent(item)}`;
+    const response = await fetch(url, {
+        method: 'delete'
+    });
+    return response;
 }
+
 /*
   --------------------------------------------------------------------------------------
   Função para deletar uma planta
   --------------------------------------------------------------------------------------
 */
-function removerPlanta() {
-  const inputNomeDelPlanta = document.getElementById('delete_select').value;
-  if (inputNomeDelPlanta === '') {
-    alert('O nome da planta deve ser preenchido');
-  } else {
-    deleteItem(inputNomeDelPlanta)
-      .then((response) => {
-        if (response.status == 200) {
-          alert('Item Deletado!')
-          window.location.reload();
+async function removerPlanta(onSuccessCallback) {
+    const inputNomeDelPlanta = document.getElementById('delete_select').value;
+    if (inputNomeDelPlanta === '') {
+        showToast('Selecione uma planta para deletar.', 'error');
+        return;
+    }
+
+    try {
+        const response = await deleteItem(inputNomeDelPlanta);
+        if (response.status === 200) {
+            showToast(`Planta "${inputNomeDelPlanta}" removida!`, 'success');
+            if (typeof onSuccessCallback === 'function') {
+                await onSuccessCallback();
+            }
         } else {
-          alert(`Erro: ${response.status}`)
+            showToast(`Erro ao remover planta (Status ${response.status}).`, 'error');
         }
-      })
-      .catch((error) => {
+    } catch (error) {
         console.error('Error:', error);
-      });
-  };
-};
+        showToast('Erro de conexão ao remover planta.', 'error');
+    }
+}
 
 export { adicionarPlanta, editarPlanta, removerPlanta };
