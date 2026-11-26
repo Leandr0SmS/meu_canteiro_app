@@ -139,38 +139,104 @@ label, legend {
 /* Buttons */
 #criarCanteiroBtn {
     border-radius: 0.5rem;
-    margin-top: .3rem;
+    margin-top: 0.3rem;
 }
 .btn--form--section {
     width: 18rem;
-    margin-top: .5rem;
+    margin-top: 0.5rem;
 }
 #form-buttons {
     display: flex;
-    gap: 0.2rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    background-color: #f4fbe8;
+    border: 1px solid var(--lawn-green);
+    border-top: none;
+    border-radius: 0 0 0.5rem 0.5rem;
+}
+#form-buttons .btn {
+    flex: 1 1 10rem;
+    width: auto;
+    border-radius: 0.45rem;
+    font-size: 0.98rem;
+    font-weight: 600;
+    padding: 0.6rem 1.1rem;
+    letter-spacing: 0.05em;
+    box-shadow: 0 2px 6px rgba(56, 34, 22, 0.08);
+    transition: all 0.18s ease;
+}
+#form-buttons .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(56, 34, 22, 0.14);
+}
+#form-buttons .btn:active {
+    transform: translateY(0);
+}
+.btn--primary {
+    background-color: var(--lawn-green);
+    color: var(--bistre);
+    border: 1px solid #7ed33b;
+}
+.btn--primary:hover {
+    background-color: var(--lawn-green-active);
+}
+.btn--view {
+    background-color: var(--hunter-green);
+    color: #ffffff;
+    border: 1px solid var(--hunter-green);
+}
+.btn--view:hover {
+    background-color: #2e4c23;
+}
+.btn--secondary {
+    background-color: #ffffff;
+    color: var(--bistre);
+    border: 1px solid var(--lion);
+}
+.btn--secondary:hover {
+    background-color: #fdf3ea;
+    border-color: var(--lion--active);
+}
+.btn.danger, #delBtn {
+    background-color: #fff5f5;
+    color: #c62828;
+    border: 1px solid #ef9a9a;
+}
+.btn.danger:hover, #delBtn:hover {
+    background-color: #d32f2f;
+    color: #ffffff;
+    border-color: #b71c1c;
 }
 .toggleFormBtn {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 0.35rem;
     min-width: 12.4rem;
-    padding: 0.2em;
+    padding: 0.45em 0.8em;
     margin-bottom: 0.3rem;
     border: none;
     border-radius: 0.5rem;
     font-size: 0.9em;
+    font-weight: 600;
     color: var(--nyanza);
     background-color: var(--lion);
+    box-shadow: 0 2px 5px rgba(56, 34, 22, 0.1);
 }
 .btn {
-    padding: 0.5rem;
-    width: 100%; 
+    padding: 0.6rem 1rem;
+    width: 100%;
     border: none;
-    border-radius: 0 0 0.5rem 0.5rem;  
-    font-size: 1.2rem;
+    border-radius: 0 0 0.5rem 0.5rem;
+    font-size: 1.05rem;
     background-color: var(--lawn-green);
     color: var(--bistre);
-    font-weight: 100;
+    font-weight: 600;
+    letter-spacing: 0.05em;
 }
 .toggleFormBtn:hover {
     background-color: var(--lion--active);
@@ -180,10 +246,10 @@ label, legend {
 }
 .toggleFormBtn:hover, .btn:hover {
     cursor: pointer;
-    transition: background-color 0.2s;
+    transition: background-color 0.2s, transform 0.15s, box-shadow 0.15s;
 }
 .toggleBtnImg {
-    width: 2em;
+    width: 1.6em;
 }
 
 /* Table & Visualization Workspace */
