@@ -36,7 +36,7 @@ export const addPlanta = async (req, res) => {
   } catch (error) {
     // Handle unique constraint violation
     if (error.name === 'SequelizeUniqueConstraintError') {
-      logger.warning(`Erro: planta duplicada '${req.body.nome_planta}'`);
+      logger.warn(`Erro: planta duplicada '${req.body.nome_planta}'`);
       return res.status(409).json({ 
         message: "Planta de mesmo nome já existe na base" 
       });
