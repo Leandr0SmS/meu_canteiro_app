@@ -2,6 +2,7 @@ const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 const net = require('net');
+const fs = require('fs');
 
 let mainWindow;
 let backendMainProcess = null;
@@ -9,7 +10,9 @@ let backendCanteiroProcess = null;
 
 const isDev = process.argv.includes('--dev');
 
-const nodePath = path.join(process.resourcesPath, 'node.exe');
+// Always use Electron's own executable in Node mode (ELECTRON_RUN_AS_NODE=1)
+// This avoids spawning extra Chromium GUI instances in dev and eliminates the 80MB bundled node.exe in prod
+const nodePath = process.execPath;
 
 // DEBUG: Electron main process
 console.log('DEBUG: Electron main process started');
@@ -27,7 +30,14 @@ process.on('unhandledRejection', (error) => {
   console.error('Unhandled rejection:', error);
 });
 
-function waitForPort(port, host = '127.0.0.1', timeout = 10000) {
+process.on('uncaughtException', (err) => {
+  log('Uncaught Exception: ' + err.stack);
+});
+process.on('unhandledRejection', (reason, promise) => {
+  log('Unhandled Rejection: ' + reason);
+});
+
+function waitForPort(port, host = '127.0.0.1', timeout = 15000) {
   // DEBUG: Esperando porta
   console.log(`DEBUG: Esperando porta ${port} em ${host} por até ${timeout}ms`);
   return new Promise((resolve, reject) => {
@@ -41,12 +51,13 @@ function waitForPort(port, host = '127.0.0.1', timeout = 10000) {
         resolve();
       });
       socket.on('error', () => {
+        socket.destroy();
         if (Date.now() - start > timeout) {
           // DEBUG: Timeout porta
           console.error(`DEBUG: Timeout esperando porta ${port}`);
           reject(new Error('Timeout waiting for port ' + port));
         } else {
-          setTimeout(check, 200);
+          setTimeout(check, 40);
         }
       });
     }
@@ -57,7 +68,11 @@ function waitForPort(port, host = '127.0.0.1', timeout = 10000) {
 async function startBackends() {
 
   try {
-    const fs = require('fs');
+    const backendEnv = {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      NODE_ENV: app.isPackaged ? 'production' : 'development'
+    };
 
     // DEBUG: Iniciando processos
     console.log('DEBUG: Iniciando backend principal com:');
@@ -65,7 +80,8 @@ async function startBackends() {
     backendMainProcess = spawn(nodePath, [path.basename(backendMainPath)], {
       cwd: path.dirname(backendMainPath),
       stdio: 'inherit',
-      env: { ...process.env, NODE_ENV: app.isPackaged ? 'production' : 'development' }
+      windowsHide: true,
+      env: backendEnv
     });
 
     console.log('DEBUG: Iniciando backend canteiro com:');
@@ -73,7 +89,8 @@ async function startBackends() {
     backendCanteiroProcess = spawn(nodePath, [path.basename(agroforestrySystemsDesignPath)], {
       cwd: path.dirname(agroforestrySystemsDesignPath),
       stdio: 'inherit',
-      env: { ...process.env, NODE_ENV: app.isPackaged ? 'production' : 'development' }
+      windowsHide: true,
+      env: backendEnv
     });
 
     // DEBUG: Aguardando backends subirem
@@ -92,15 +109,16 @@ async function startBackends() {
 
 async function createWindow() {
   try {
-    // DEBUG: Chamando startBackends
-    console.log('DEBUG: Chamando startBackends');
-    await startBackends();
+    // 1. Kick off backend startup immediately in parallel with window creation
+    console.log('DEBUG: Iniciando backends e criando BrowserWindow em paralelo');
+    const backendsReadyPromise = startBackends();
 
-    // DEBUG: Criando BrowserWindow
-    console.log('DEBUG: Criando BrowserWindow');
+    // 2. Create and show the BrowserWindow right away so the user gets instant visual feedback
     mainWindow = new BrowserWindow({
       width: 1200,
       height: 800,
+      show: true,
+      backgroundColor: '#EFFEDB',
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
@@ -113,9 +131,6 @@ async function createWindow() {
       ? path.join(process.resourcesPath, 'frontend', 'meu_canteiro_front_end', 'index.html')
       : path.join(__dirname, '..', 'frontend', 'meu_canteiro_front_end', 'index.html');
 
-    console.log('DEBUG: Carregando frontend:', frontendPath);
-    mainWindow.loadFile(frontendPath);
-
     if (isDev) {
       mainWindow.webContents.openDevTools();
     }
@@ -125,6 +140,13 @@ async function createWindow() {
       console.log('DEBUG: Janela principal fechada');
       mainWindow = null;
     });
+
+    // 3. Wait for backends to bind ports 5000 & 5001, then load frontend UI
+    await backendsReadyPromise;
+    if (mainWindow) {
+      console.log('DEBUG: Carregando frontend:', frontendPath);
+      mainWindow.loadFile(frontendPath);
+    }
   } catch (error) {
     console.error('Erro fatal ao iniciar aplicação:', error);
     app.quit();
@@ -194,6 +216,17 @@ app.on('before-quit', (event) => {
   // Mata os processos backend
   [backendMainProcess, backendCanteiroProcess].forEach(killProcess);
 });
+
+const logPath = require('path').join(process.env.USERPROFILE || process.env.HOME, 'meu_canteiro_log.txt');
+function log(msg) {
+  fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${msg}\n`);
+}
+
+log('App iniciado');
+log('app.isPackaged: ' + app.isPackaged);
+log('nodePath: ' + nodePath);
+log('backendMainPath: ' + backendMainPath);
+log('agroforestrySystemsDesignPath: ' + agroforestrySystemsDesignPath);
 
 // DEBUG: Fim do main.js
 console.log('DEBUG: Fim do main.js');

@@ -358,26 +358,22 @@ async function carregarCanteiros(select, actions, form) {
 
 /*
   --------------------------------------------------------------------------------------
-  Função para editar uma canteiro
+  Função para editar um canteiro
   --------------------------------------------------------------------------------------
 */
 async function editarCanteiro(canteiro) {
-    const formData = new FormData();
+    const url = `${config.agroforestrySystemsDesignAPI}/canteiro`;
 
-    formData.append('nome_canteiro', canteiro.nome_canteiro);
-    formData.append('x_canteiro', canteiro.x_canteiro);
-    formData.append('y_canteiro', canteiro.y_canteiro);
-    
-    // Adiciona os IDs das plantas de cada estrato
-    formData.append('id_planta_emergente', canteiro.id_planta_emergente);
-    formData.append('id_planta_alto', canteiro.id_planta_alto);
-    formData.append('id_planta_medio', canteiro.id_planta_medio);
-    formData.append('id_planta_baixo', canteiro.id_planta_baixo);
+    // Enriquecer IDs das plantas com os dados completos da API 1 (/plantasInfo)
+    const canteiroMontado = await montarPlantasCanteiro(canteiro);
 
     try {
-        const response = await fetch(`${config.agroforestrySystemsDesignAPI}/canteiro`, {
-            method: 'POST', 
-            body: new URLSearchParams(formData)
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(canteiroMontado)
         });
 
         const data = await response.json();
@@ -387,7 +383,6 @@ async function editarCanteiro(canteiro) {
             throw new Error(data.message || "Erro ao editar canteiro.");
         }
 
-        alert("Canteiro editado com sucesso!");
         return data;
 
     } catch (error) {

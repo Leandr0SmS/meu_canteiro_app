@@ -63,7 +63,7 @@ Canteiro.prototype.distribuirPlantas = function () {
 
     while (espacamento_x < espacamento) {
       num_plantas_x = num_plantas_possiveis;
-      if (espacamento_y < espacamento) continue;
+      if (espacamento_y < espacamento) break;
       num_plantas_y += 1;
       num_plantas_x /= num_plantas_y;
       espacamento_x = Math.floor(canteiro_x / (num_plantas_x + 1));

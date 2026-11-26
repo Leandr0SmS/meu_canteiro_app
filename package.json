@@ -26,10 +26,6 @@
     ],
     "extraResources": [
       {
-        "from": "build-resources/node.exe",
-        "to": "node.exe"
-      },
-      {
         "from": "frontend/meu_canteiro_front_end",
         "to": "frontend/meu_canteiro_front_end"
       },

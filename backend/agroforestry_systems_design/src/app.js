@@ -21,9 +21,14 @@ app.get('/', (req, res) => {
 sequelize.sync().then(async () => {
   console.log('Banco de dados sincronizado');
   await populateDb();
-  app.listen(5001, () => {
-    console.log('API Agroforestry rodando em http://localhost:5001');
-  });
+  if (process.env.NODE_ENV !== 'test') {
+    const PORT = process.env.PORT || 5001;
+    app.listen(PORT, () => {
+      console.log(`API Agroforestry rodando em http://localhost:${PORT}`);
+    });
+  }
+}).catch(error => {
+  console.error('Erro ao sincronizar banco:', error);
 });
 
 export default app;
