@@ -5,6 +5,7 @@ package-lock.json
 .npm/
 .cache/
 build-resources/
+ARCHITECTURE.md
 
 #IA
 .github/
